@@ -14,6 +14,7 @@ import { BrandLogoComponent } from '../shared/brand-logo.component';
 import { ThemeToggleComponent } from '../shared/theme-toggle.component';
 import { ThemePickerComponent } from '../shared/theme-picker.component';
 import { NotificationBellComponent } from '../shared/notification-bell/notification-bell.component';
+import { ProfileIntroComponent } from '../shared/profile-intro.component';
 
 type DayGreetingSegment = 'morning' | 'afternoon' | 'evening' | 'night';
 
@@ -53,6 +54,7 @@ function ownerDayGreetingIcon(segment: DayGreetingSegment): string {
     ThemeToggleComponent,
     ThemePickerComponent,
     NotificationBellComponent,
+    ProfileIntroComponent,
   ],
   templateUrl: './owner-shell.component.html',
 })

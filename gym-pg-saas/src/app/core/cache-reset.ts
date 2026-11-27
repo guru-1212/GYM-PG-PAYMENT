@@ -1,4 +1,5 @@
 import { APP_VERSION } from './app-version';
+import { PROFILE_INTRO_SEEN_KEY } from './utils/profile-intro.util';
 
 /**
  * Storage key holding the app version that the *currently cached* client
@@ -16,9 +17,9 @@ const RELOAD_GUARD_KEY = 'app.version.reloaded';
 
 /**
  * Theme preference is preserved across the reset so users don't see a
- * jarring light/dark flash after a deploy.
+ * jarring light/dark flash after a deploy; one-time intros stay dismissed.
  */
-const PRESERVED_KEYS: readonly string[] = ['paybook.theme'];
+const PRESERVED_KEYS: readonly string[] = ['paybook.theme', PROFILE_INTRO_SEEN_KEY];
 
 export interface CacheResetResult {
   /** True when a hard reload has been requested and Angular should NOT bootstrap. */
