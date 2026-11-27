@@ -6,7 +6,7 @@ import { AskGuruSuggestion } from '../core/models/ask-guru.model';
 import { AskGuruAssistantService } from '../core/services/ask-guru-assistant.service';
 import { OverdueMembersQueryService } from '../core/services/overdue-members-query.service';
 
-const ADMIN_WHATSAPP_NUMBER = '916300675014';
+const ADMIN_WHATSAPP_NUMBER = '917522935014';
 
 type AskGuruMessage = {
   id: string;

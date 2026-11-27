@@ -23,7 +23,7 @@ export type HomeHeroSlide = {
 export class HomeComponent implements OnInit, OnDestroy {
   private readonly loading = inject(LoadingService);
   
-  readonly ownerMobileNumber = '6300675014';
+  readonly ownerMobileNumber = '7522935014';
   readonly whatsappNumber = `91${this.ownerMobileNumber}`;
   mobileMenuOpen = false;
 

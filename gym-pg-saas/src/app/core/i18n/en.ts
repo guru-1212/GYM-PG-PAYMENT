@@ -78,7 +78,7 @@ export const EN: Record<string, unknown> = {
     pg: 'PG',
     createAccount: 'Create account',
     adminApprove: 'Admin must approve your account before you can use the app.',
-    contactWhatsApp: 'Contact admin on WhatsApp (+91 6300675014)',
+    contactWhatsApp: 'Contact admin on WhatsApp (+91 7522935014)',
     emailRequired: 'Email is required',
     validEmail: 'Valid email required',
     minPassword: 'Min 6 characters',

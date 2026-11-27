@@ -9,7 +9,7 @@ import { BrandLogoComponent } from '../../shared/brand-logo.component';
  * Admin's WhatsApp number that receives renewal requests.
  * Kept as a constant so it can be swapped in one place.
  */
-const ADMIN_WHATSAPP_NUMBER = '916300675014';
+const ADMIN_WHATSAPP_NUMBER = '917522935014';
 
 @Component({
   selector: 'app-subscription-expired',

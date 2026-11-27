@@ -77,7 +77,7 @@ export const TE: Record<string, unknown> = {
     pg: 'పీజీ',
     createAccount: 'ఖాతా సృష్టించండి',
     adminApprove: 'యాప్‌ను ఉపయోగించే ముందు అడ్మిన్ మీ ఖాతాను ఆమోదించాలి.',
-    contactWhatsApp: 'వాట్సాప్‌లో అడ్మిన్‌ను సంప్రదించండి (+91 6300675014)',
+    contactWhatsApp: 'వాట్సాప్‌లో అడ్మిన్‌ను సంప్రదించండి (+91 7522935014)',
     emailRequired: 'ఇమెయిల్ అవసరం',
     validEmail: 'చెల్లుబాటు అయ్యే ఇమెయిల్ అవసరం',
     minPassword: 'కనీసం 6 అక్షరాలు',
