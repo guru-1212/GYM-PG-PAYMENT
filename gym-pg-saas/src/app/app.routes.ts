@@ -158,6 +158,14 @@ export const routes: Routes = [
     children: [
       { path: 'dashboard', component: OwnerDashboardComponent },
       {
+        path: 'profile',
+        canActivate: [noSupervisorGuard],
+        loadComponent: () =>
+          import('./pages/owner-profile/owner-profile-page.component').then(
+            (m) => m.OwnerProfilePageComponent,
+          ),
+      },
+      {
         path: 'members',
         canActivate: [permissionGuard('canViewMembers')],
         component: MembersComponent,

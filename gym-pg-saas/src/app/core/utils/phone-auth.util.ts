@@ -43,6 +43,12 @@ export const OWNER_LOGIN_ALIASES_COLLECTION = 'ownerLoginAliases' as const;
 /** Digits-only E.164 → real Auth email for password sign-in (email/password sign-ups). */
 export const OWNER_PHONE_LOGIN_ALIASES_COLLECTION = 'ownerPhoneLoginAliases' as const;
 
+/** Auth email stored on alias docs: field name must match Firestore rules (`email` on phone aliases). */
+export function readAliasAuthEmail(data: Record<string, unknown> | undefined): string | null {
+  const v = data?.['email'] ?? data?.['authLoginEmail'];
+  return typeof v === 'string' && v.includes('@') ? v.trim().toLowerCase() : null;
+}
+
 /** Lowercase trimmed email for `ownerLoginAliases` document id and lookups. */
 export function normalizeOwnerLoginEmailKey(email: string): string {
   return String(email ?? '').trim().toLowerCase();

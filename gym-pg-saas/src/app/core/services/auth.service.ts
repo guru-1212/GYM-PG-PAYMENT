@@ -7,19 +7,23 @@ import {
   createUserWithEmailAndPassword,
   deleteUser,
   onAuthStateChanged,
+  PhoneAuthProvider,
   reauthenticateWithCredential,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPhoneNumber,
   signOut,
+  unlink,
 } from 'firebase/auth';
 import {
   doc,
   DocumentSnapshot,
   getDoc,
   onSnapshot,
+  runTransaction,
   serverTimestamp,
   Unsubscribe,
+  updateDoc,
   writeBatch,
 } from 'firebase/firestore';
 import { Owner, OwnerRole, OwnerStatus } from '../models/owner.model';
@@ -39,6 +43,7 @@ import {
   normalizeOwnerPhone,
   OWNER_LOGIN_ALIASES_COLLECTION,
   OWNER_PHONE_LOGIN_ALIASES_COLLECTION,
+  readAliasAuthEmail,
 } from '../utils/phone-auth.util';
 
 function normalizeRole(v: unknown): OwnerRole | '' {
@@ -100,18 +105,15 @@ function ownerFromSupervisorSnapshot(snap: DocumentSnapshot): Owner | null {
   } satisfies Owner;
 }
 
-/** Auth email stored on alias docs: field name must match Firestore rules (`email` on phone aliases). */
-function readAliasAuthEmail(data: Record<string, unknown>): string | null {
-  const v = data['email'] ?? data['authLoginEmail'];
-  return typeof v === 'string' && v.includes('@') ? v.trim().toLowerCase() : null;
-}
-
 /** Result of reading `owners/{uid}` (used for login toasts / console — not an HTTP error when doc is missing). */
 export type ProfileLoadResult = {
   owner: Owner | null;
   uid: string | null;
   problem?: 'no-signed-in-user' | 'no-firestore-document' | 'permission-denied' | 'fetch-failed';
 };
+
+/** Expected failure while saving the owner profile; `message` is safe to show to the user. */
+export class ProfileUpdateError extends Error {}
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -699,6 +701,83 @@ export class AuthService {
     }
     const cred = EmailAuthProvider.credential(user.email, password);
     await reauthenticateWithCredential(user, cred);
+  }
+
+  /**
+   * Owner edits their own name and mobile number.
+   *
+   * Mobile sign-in resolves the typed number through
+   * `ownerPhoneLoginAliases/{digits}` to the Auth email, so a number change
+   * creates the new record, removes the old one and updates `owners/{uid}` in
+   * one transaction. UID, email, password and business data stay the same.
+   * Changing the number requires the current password. A phone provider still
+   * linked to the account is removed, so the old number cannot open it by OTP
+   * and the OTP password reset keeps working.
+   */
+  async updateOwnerProfile(args: {
+    name: string;
+    phone: string;
+    password: string;
+  }): Promise<{ phoneChanged: boolean; oldPhoneStillLinked: boolean }> {
+    await this.fb.auth.authStateReady();
+    const user = this.fb.auth.currentUser;
+    if (!user?.email || this.profile()?.role !== 'owner') {
+      throw new ProfileUpdateError('Only the owner can edit this profile.');
+    }
+    const name = args.name.trim();
+    if (!name || name.length > 120) {
+      throw new ProfileUpdateError('Enter your name (up to 120 characters).');
+    }
+    const normalized = normalizeOwnerPhone(args.phone);
+    if (!normalized) throw new ProfileUpdateError('Enter a valid mobile number.');
+    const newKey = digitsOnly(normalized);
+
+    const ownerRef = doc(this.fb.db, 'owners', user.uid);
+    const current = await getDoc(ownerRef);
+    const oldKey = digitsOnly(String(current.data()?.['phone'] ?? ''));
+    if (newKey === oldKey) {
+      await updateDoc(ownerRef, { name });
+      return { phoneChanged: false, oldPhoneStillLinked: false };
+    }
+
+    if (!args.password) {
+      throw new ProfileUpdateError('Enter your password to change the mobile number.');
+    }
+    try {
+      await this.reauthenticateWithPassword(args.password);
+    } catch (e) {
+      const code = (e as { code?: string })?.code;
+      throw new ProfileUpdateError(
+        code === 'auth/too-many-requests'
+          ? 'Too many attempts. Please wait and try again.'
+          : 'Wrong password.',
+      );
+    }
+
+    const email = user.email.toLowerCase();
+    await runTransaction(this.fb.db, async (tx) => {
+      const aliasRef = (key: string) => doc(this.fb.db, OWNER_PHONE_LOGIN_ALIASES_COLLECTION, key);
+      const newSnap = await tx.get(aliasRef(newKey));
+      const oldSnap = oldKey ? await tx.get(aliasRef(oldKey)) : null;
+      if (newSnap.exists() && readAliasAuthEmail(newSnap.data()) !== email) {
+        throw new ProfileUpdateError('This mobile number is already registered to another account.');
+      }
+      if (!newSnap.exists()) tx.set(aliasRef(newKey), { email });
+      // Only ever remove an old record that points to this account.
+      if (oldSnap && readAliasAuthEmail(oldSnap.data()) === email) tx.delete(aliasRef(oldKey));
+      tx.update(ownerRef, { name, phone: newKey });
+    });
+
+    let oldPhoneStillLinked = false;
+    if (user.providerData.some((p) => p.providerId === PhoneAuthProvider.PROVIDER_ID)) {
+      try {
+        await unlink(user, PhoneAuthProvider.PROVIDER_ID);
+      } catch (e) {
+        console.warn('Could not remove the old phone sign-in method', e);
+        oldPhoneStillLinked = true;
+      }
+    }
+    return { phoneChanged: true, oldPhoneStillLinked };
   }
 
   async signOut(): Promise<void> {

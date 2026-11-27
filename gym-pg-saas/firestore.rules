@@ -89,7 +89,10 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.auth != null
         && request.resource.data.email is string;
-      allow update, delete: if false;
+      allow update: if false;
+      /** An owner changing their mobile may remove only a record that points to their own login. */
+      allow delete: if isApprovedOwner()
+        && resource.data.get('email', resource.data.get('authLoginEmail', '')).lower() == request.auth.token.email;
     }
 
     match /owners/{ownerId} {
@@ -104,16 +107,37 @@ service cloud.firestore {
         && request.auth.uid == ownerId
         && request.resource.data.role == 'owner'
         && request.resource.data.status == 'pending';
+      /** True when, after this write, the mobile login record for `phone` points to the caller. */
+      function isMyPhoneAlias(phone) {
+        return phone.matches('^[0-9]{10,15}$')
+          && getAfter(/databases/$(database)/documents/ownerPhoneLoginAliases/$(phone)).data.email
+            == request.auth.token.email;
+      }
+
       /**
        * Admins: full owner-doc updates (approval, plan, flags, etc.).
-       * Approved owners: may only patch `complaintEnabled` on their own doc
-       * (tenant member-app + public complaint settings UX).
+       * Approved owners, on their own doc only:
+       *  - `complaintEnabled` (tenant member-app + public complaint settings UX)
+       *  - `name` and `phone` (My Profile). A new phone is accepted only when its
+       *    login record belongs to the same account.
        */
       allow update: if isAdmin()
         || (
           isApprovedOwner()
           && request.auth.uid == ownerId
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['complaintEnabled'])
+        )
+        || (
+          isApprovedOwner()
+          && request.auth.uid == ownerId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 120
+          && (
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['phone'])
+            || isMyPhoneAlias(request.resource.data.phone)
+          )
         );
       allow delete: if false;
 
